@@ -1,0 +1,55 @@
+# MKT-POINTS 积分服务配置（MKT-POINTS-DSN-CR-001）
+# 本文件只承载非敏感逻辑开关与固定语义；数据源凭据经 Nacos 共享配置注入，不在此保存。
+
+# FW-WEB 时间治理：显式业务时区，禁止 systemDefault 猜测（全 UTC 栈）
+iov:
+  web:
+    jackson:
+      zone-id: ${IOV_JACKSON_ZONE_ID:UTC}
+  mysql:
+    # FW-MYSQL-DSN-CR-003：新服务显式 fail，Mapper 语句缺失在业务流量前阻断启动（早失败）
+    mapper-validation:
+      mode: fail
+  # 积分变动事件 Topic 登记（D-007：服务为生产者，启动时声明并预创建）
+  kafka:
+    topic-provisioning:
+      enabled: ${POINTS_TOPIC_PROVISIONING_ENABLED:true}
+      topics:
+        - name: ${POINTS_TOPIC_CHANGED:mkt.points.changed}
+          partitions: 3
+          replication-factor: 1
+
+spring:
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+
+mybatis-plus:
+  mapper-locations: classpath*:mappers/*.xml
+  type-aliases-package: net.hwyz.iov.cloud.mkt.points.service.infrastructure.persistence.po
+
+points:
+  # 入账默认有效期（天）：规则未配置 valid_days 时使用（D-005）
+  default-valid-days: ${POINTS_DEFAULT_VALID_DAYS:365}
+  # 内部流水查询分页边界
+  page-size-default: ${POINTS_PAGE_SIZE_DEFAULT:10}
+  page-size-max: ${POINTS_PAGE_SIZE_MAX:50}
+  # 到期清算调度：周期与单批上限（D-005）
+  expire:
+    scheduler-enabled: ${POINTS_EXPIRE_SCHEDULER_ENABLED:true}
+    interval-ms: ${POINTS_EXPIRE_INTERVAL_MS:30000}
+    batch-size: ${POINTS_EXPIRE_BATCH_SIZE:200}
+  # 积分变动事件
+  event:
+    topic: ${POINTS_TOPIC_CHANGED:mkt.points.changed}
+    schema-version: v1
+  # Outbox 投递：有界批次 + 指数退避 + 超限 DEAD
+  outbox:
+    relay:
+      enabled: ${POINTS_OUTBOX_RELAY_ENABLED:true}
+      scan-interval-ms: ${POINTS_OUTBOX_SCAN_INTERVAL_MS:10000}
+      batch-size: ${POINTS_OUTBOX_BATCH_SIZE:100}
+      max-retry: ${POINTS_OUTBOX_MAX_RETRY:10}
+      base-backoff-ms: ${POINTS_OUTBOX_BASE_BACKOFF_MS:5000}
+      max-backoff-ms: ${POINTS_OUTBOX_MAX_BACKOFF_MS:300000}
+      send-timeout-seconds: ${POINTS_OUTBOX_SEND_TIMEOUT_SECONDS:30}

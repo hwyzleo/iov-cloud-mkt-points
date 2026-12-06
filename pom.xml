@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>net.hwyz.iov.cloud.mkt</groupId>
+    <artifactId>mkt-points</artifactId>
+    <version>0.0.1-SNAPSHOT</version>
+    <packaging>pom</packaging>
+
+    <name>mkt-points</name>
+    <description>Points - 积分</description>
+
+    <modules>
+        <module>mkt-points-api</module>
+        <module>mkt-points-service</module>
+    </modules>
+
+</project>

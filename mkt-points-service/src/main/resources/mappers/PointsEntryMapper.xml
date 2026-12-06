@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="net.hwyz.iov.cloud.mkt.points.service.infrastructure.persistence.mapper.PointsEntryMapper">
+
+    <resultMap id="entryResultMap"
+               type="net.hwyz.iov.cloud.mkt.points.service.infrastructure.persistence.po.PointsEntryPo">
+        <id column="id" property="id"/>
+        <result column="entry_id" property="entryId"/>
+        <result column="user_id" property="userId"/>
+        <result column="points_type" property="pointsType"/>
+        <result column="source_type" property="sourceType"/>
+        <result column="amount" property="amount"/>
+        <result column="remaining_amount" property="remainingAmount"/>
+        <result column="expire_at" property="expireAt"
+                typeHandler="net.hwyz.iov.cloud.framework.mysql.typehandler.UtcInstantTypeHandler"/>
+        <result column="request_id" property="requestId"/>
+        <result column="biz_id" property="bizId"/>
+        <result column="status" property="status"/>
+        <result column="create_by" property="createBy"/>
+        <result column="create_time" property="createTime"
+                typeHandler="net.hwyz.iov.cloud.framework.mysql.typehandler.UtcInstantTypeHandler"/>
+        <result column="modify_by" property="modifyBy"/>
+        <result column="modify_time" property="modifyTime"
+                typeHandler="net.hwyz.iov.cloud.framework.mysql.typehandler.UtcInstantTypeHandler"/>
+    </resultMap>
+
+    <sql id="baseColumnList">
+        id, entry_id, user_id, points_type, source_type, amount, remaining_amount, expire_at,
+        request_id, biz_id, status, create_by, create_time, modify_by, modify_time
+    </sql>
+
+    <insert id="insertPo" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO points_entry (
+            entry_id, user_id, points_type, source_type, amount, remaining_amount, expire_at,
+            request_id, biz_id, status, create_by, create_time, modify_by, modify_time
+        ) VALUES (
+            #{entryId}, #{userId}, #{pointsType}, #{sourceType}, #{amount}, #{remainingAmount},
+            #{expireAt,jdbcType=TIMESTAMP,typeHandler=net.hwyz.iov.cloud.framework.mysql.typehandler.UtcInstantTypeHandler},
+            #{requestId}, #{bizId}, #{status}, #{createBy},
+            #{createTime,jdbcType=TIMESTAMP,typeHandler=net.hwyz.iov.cloud.framework.mysql.typehandler.UtcInstantTypeHandler},
+            #{modifyBy},
+            #{modifyTime,jdbcType=TIMESTAMP,typeHandler=net.hwyz.iov.cloud.framework.mysql.typehandler.UtcInstantTypeHandler}
+        )
+    </insert>
+
+    <select id="selectByEntryId" resultMap="entryResultMap">
+        SELECT <include refid="baseColumnList"/>
+        FROM points_entry
+        WHERE entry_id = #{entryId}
+    </select>
+
+    <select id="selectByRequestId" resultMap="entryResultMap">
+        SELECT <include refid="baseColumnList"/>
+        FROM points_entry
+        WHERE points_type = #{pointsType} AND request_id = #{requestId}
+    </select>
+
+    <!-- FIFO：先到期先扣，锁定候选明细防止并发超扣 -->
+    <select id="selectAllocatableForUpdate" resultMap="entryResultMap">
+        SELECT <include refid="baseColumnList"/>
+        FROM points_entry
+        WHERE user_id = #{userId}
+          AND points_type = #{pointsType}
+          AND status = 'ACTIVE'
+          AND remaining_amount > 0
+          AND expire_at &gt; #{now,jdbcType=TIMESTAMP,typeHandler=net.hwyz.iov.cloud.framework.mysql.typehandler.UtcInstantTypeHandler}
+        ORDER BY expire_at ASC, id ASC
+        FOR UPDATE
+    </select>
+
+    <!-- 到期清算：锁定已到期且仍有剩余的明细，按 entry_id 幂等 -->
+    <select id="selectExpiredForUpdate" resultMap="entryResultMap">
+        SELECT <include refid="baseColumnList"/>
+        FROM points_entry
+        WHERE remaining_amount > 0
+          AND expire_at &lt;= #{now,jdbcType=TIMESTAMP,typeHandler=net.hwyz.iov.cloud.framework.mysql.typehandler.UtcInstantTypeHandler}
+        ORDER BY expire_at ASC, id ASC
+        LIMIT #{batchSize}
+        FOR UPDATE
+    </select>
+
+    <update id="updateRemaining">
+        UPDATE points_entry
+        SET remaining_amount = #{remainingAmount},
+            status = #{status},
+            modify_by = #{modifyBy},
+            modify_time = #{modifyTime,jdbcType=TIMESTAMP,typeHandler=net.hwyz.iov.cloud.framework.mysql.typehandler.UtcInstantTypeHandler}
+        WHERE entry_id = #{entryId}
+    </update>
+
+</mapper>

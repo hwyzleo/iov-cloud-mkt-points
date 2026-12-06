@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="net.hwyz.iov.cloud.mkt.points.service.infrastructure.persistence.mapper.PointsOperationMapper">
+
+    <resultMap id="operationResultMap"
+               type="net.hwyz.iov.cloud.mkt.points.service.infrastructure.persistence.po.PointsOperationPo">
+        <id column="id" property="id"/>
+        <result column="operation_id" property="operationId"/>
+        <result column="action" property="action"/>
+        <result column="object_type" property="objectType"/>
+        <result column="object_id" property="objectId"/>
+        <result column="operator" property="operator"/>
+        <result column="operated_at" property="operatedAt"
+                typeHandler="net.hwyz.iov.cloud.framework.mysql.typehandler.UtcInstantTypeHandler"/>
+        <result column="result" property="result"/>
+        <result column="request_id" property="requestId"/>
+        <result column="trace_id" property="traceId"/>
+        <result column="remark" property="remark"/>
+    </resultMap>
+
+    <insert id="insertPo" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO points_operation (
+            operation_id, action, object_type, object_id, operator, operated_at, result,
+            request_id, trace_id, remark
+        ) VALUES (
+            #{operationId}, #{action}, #{objectType}, #{objectId}, #{operator},
+            #{operatedAt,jdbcType=TIMESTAMP,typeHandler=net.hwyz.iov.cloud.framework.mysql.typehandler.UtcInstantTypeHandler},
+            #{result}, #{requestId}, #{traceId}, #{remark}
+        )
+    </insert>
+
+    <select id="selectPoByCriteria" resultMap="operationResultMap">
+        SELECT id, operation_id, action, object_type, object_id, operator, operated_at, result,
+               request_id, trace_id, remark
+        FROM points_operation
+        <where>
+            <if test="criteria.actions != null and criteria.actions.size() > 0">
+                AND action IN
+                <foreach collection="criteria.actions" item="item" open="(" separator="," close=")">
+                    #{item}
+                </foreach>
+            </if>
+            <if test="criteria.operator != null and criteria.operator != ''">
+                AND operator = #{criteria.operator}
+            </if>
+            <if test="criteria.beginTime != null">
+                AND operated_at &gt;= #{criteria.beginTime,jdbcType=TIMESTAMP,typeHandler=net.hwyz.iov.cloud.framework.mysql.typehandler.UtcInstantTypeHandler}
+            </if>
+            <if test="criteria.endTime != null">
+                AND operated_at &lt; #{criteria.endTime,jdbcType=TIMESTAMP,typeHandler=net.hwyz.iov.cloud.framework.mysql.typehandler.UtcInstantTypeHandler}
+            </if>
+        </where>
+        ORDER BY operated_at DESC, id DESC
+    </select>
+
+</mapper>

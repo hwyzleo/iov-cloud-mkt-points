@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="net.hwyz.iov.cloud.mkt.points.service.infrastructure.persistence.mapper.PointsLedgerMapper">
+
+    <resultMap id="ledgerResultMap"
+               type="net.hwyz.iov.cloud.mkt.points.service.infrastructure.persistence.po.PointsLedgerPo">
+        <id column="id" property="id"/>
+        <result column="ledger_id" property="ledgerId"/>
+        <result column="user_id" property="userId"/>
+        <result column="points_type" property="pointsType"/>
+        <result column="direction" property="direction"/>
+        <result column="amount" property="amount"/>
+        <result column="balance_after" property="balanceAfter"/>
+        <result column="source_type" property="sourceType"/>
+        <result column="consume_type" property="consumeType"/>
+        <result column="biz_id" property="bizId"/>
+        <result column="request_id" property="requestId"/>
+        <result column="ref_ledger_id" property="refLedgerId"/>
+        <result column="operator" property="operator"/>
+        <result column="occurred_at" property="occurredAt"
+                typeHandler="net.hwyz.iov.cloud.framework.mysql.typehandler.UtcInstantTypeHandler"/>
+        <result column="remark" property="remark"/>
+        <result column="command_hash" property="commandHash"/>
+    </resultMap>
+
+    <sql id="baseColumnList">
+        id, ledger_id, user_id, points_type, direction, amount, balance_after, source_type, consume_type,
+        biz_id, request_id, ref_ledger_id, operator, occurred_at, remark, command_hash
+    </sql>
+
+    <insert id="insertPo" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO points_ledger (
+            ledger_id, user_id, points_type, direction, amount, balance_after, source_type, consume_type,
+            biz_id, request_id, ref_ledger_id, operator, occurred_at, remark, command_hash
+        ) VALUES (
+            #{ledgerId}, #{userId}, #{pointsType}, #{direction}, #{amount}, #{balanceAfter},
+            #{sourceType}, #{consumeType}, #{bizId}, #{requestId}, #{refLedgerId}, #{operator},
+            #{occurredAt,jdbcType=TIMESTAMP,typeHandler=net.hwyz.iov.cloud.framework.mysql.typehandler.UtcInstantTypeHandler},
+            #{remark}, #{commandHash}
+        )
+    </insert>
+
+    <select id="selectByLedgerId" resultMap="ledgerResultMap">
+        SELECT <include refid="baseColumnList"/>
+        FROM points_ledger
+        WHERE ledger_id = #{ledgerId}
+    </select>
+
+    <select id="selectByRequestId" resultMap="ledgerResultMap">
+        SELECT <include refid="baseColumnList"/>
+        FROM points_ledger
+        WHERE points_type = #{pointsType} AND request_id = #{requestId}
+    </select>
+
+    <select id="selectPoByCriteria" resultMap="ledgerResultMap">
+        SELECT <include refid="baseColumnList"/>
+        FROM points_ledger
+        <where>
+            <if test="criteria.userId != null and criteria.userId != ''">
+                AND user_id = #{criteria.userId}
+            </if>
+            <if test="criteria.pointsType != null">
+                AND points_type = #{criteria.pointsType}
+            </if>
+            <if test="criteria.direction != null">
+                AND direction = #{criteria.direction}
+            </if>
+            <if test="criteria.sourceType != null and criteria.sourceType != ''">
+                AND source_type = #{criteria.sourceType}
+            </if>
+            <if test="criteria.consumeType != null and criteria.consumeType != ''">
+                AND consume_type = #{criteria.consumeType}
+            </if>
+            <if test="criteria.requestId != null and criteria.requestId != ''">
+                AND request_id = #{criteria.requestId}
+            </if>
+            <if test="criteria.bizId != null and criteria.bizId != ''">
+                AND biz_id = #{criteria.bizId}
+            </if>
+            <if test="criteria.beginTime != null">
+                AND occurred_at &gt;= #{criteria.beginTime,jdbcType=TIMESTAMP,typeHandler=net.hwyz.iov.cloud.framework.mysql.typehandler.UtcInstantTypeHandler}
+            </if>
+            <if test="criteria.endTime != null">
+                AND occurred_at &lt; #{criteria.endTime,jdbcType=TIMESTAMP,typeHandler=net.hwyz.iov.cloud.framework.mysql.typehandler.UtcInstantTypeHandler}
+            </if>
+        </where>
+        ORDER BY occurred_at DESC, id DESC
+    </select>
+
+    <!-- 周期上限统计：EARN 按 source_type，其他方向按 consume_type 匹配场景 -->
+    <select id="sumPeriodAmount" resultType="java.lang.Long">
+        SELECT COALESCE(SUM(amount), 0)
+        FROM points_ledger
+        WHERE points_type = #{pointsType}
+          AND user_id = #{userId}
+          AND direction = #{direction}
+          AND occurred_at &gt;= #{beginTime,jdbcType=TIMESTAMP,typeHandler=net.hwyz.iov.cloud.framework.mysql.typehandler.UtcInstantTypeHandler}
+          AND occurred_at &lt; #{endTime,jdbcType=TIMESTAMP,typeHandler=net.hwyz.iov.cloud.framework.mysql.typehandler.UtcInstantTypeHandler}
+        <choose>
+            <when test="direction == 'EARN' or direction == 'ADJUST_GRANT'">
+                AND source_type = #{sceneValue}
+            </when>
+            <otherwise>
+                AND consume_type = #{sceneValue}
+            </otherwise>
+        </choose>
+    </select>
+
+</mapper>

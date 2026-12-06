@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="net.hwyz.iov.cloud.mkt.points.service.infrastructure.persistence.mapper.PointsRuleMapper">
+
+    <resultMap id="ruleResultMap"
+               type="net.hwyz.iov.cloud.mkt.points.service.infrastructure.persistence.po.PointsRulePo">
+        <id column="id" property="id"/>
+        <result column="rule_code" property="ruleCode"/>
+        <result column="rule_name" property="ruleName"/>
+        <result column="scene_type" property="sceneType"/>
+        <result column="scene_value" property="sceneValue"/>
+        <result column="points_value" property="pointsValue"/>
+        <result column="single_limit" property="singleLimit"/>
+        <result column="daily_limit" property="dailyLimit"/>
+        <result column="weekly_limit" property="weeklyLimit"/>
+        <result column="monthly_limit" property="monthlyLimit"/>
+        <result column="valid_days" property="validDays"/>
+        <result column="valid_from" property="validFrom"
+                typeHandler="net.hwyz.iov.cloud.framework.mysql.typehandler.UtcInstantTypeHandler"/>
+        <result column="valid_to" property="validTo"
+                typeHandler="net.hwyz.iov.cloud.framework.mysql.typehandler.UtcInstantTypeHandler"/>
+        <result column="status" property="status"/>
+        <result column="lock_version" property="lockVersion"/>
+        <result column="create_by" property="createBy"/>
+        <result column="create_time" property="createTime"
+                typeHandler="net.hwyz.iov.cloud.framework.mysql.typehandler.UtcInstantTypeHandler"/>
+        <result column="modify_by" property="modifyBy"/>
+        <result column="modify_time" property="modifyTime"
+                typeHandler="net.hwyz.iov.cloud.framework.mysql.typehandler.UtcInstantTypeHandler"/>
+    </resultMap>
+
+    <sql id="baseColumnList">
+        id, rule_code, rule_name, scene_type, scene_value, points_value, single_limit, daily_limit,
+        weekly_limit, monthly_limit, valid_days, valid_from, valid_to, status, lock_version,
+        create_by, create_time, modify_by, modify_time
+    </sql>
+
+    <insert id="insertPo" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO points_rule (
+            rule_code, rule_name, scene_type, scene_value, points_value, single_limit, daily_limit,
+            weekly_limit, monthly_limit, valid_days, valid_from, valid_to, status, lock_version,
+            create_by, create_time, modify_by, modify_time
+        ) VALUES (
+            #{ruleCode}, #{ruleName}, #{sceneType}, #{sceneValue}, #{pointsValue}, #{singleLimit},
+            #{dailyLimit}, #{weeklyLimit}, #{monthlyLimit}, #{validDays},
+            #{validFrom,jdbcType=TIMESTAMP,typeHandler=net.hwyz.iov.cloud.framework.mysql.typehandler.UtcInstantTypeHandler},
+            #{validTo,jdbcType=TIMESTAMP,typeHandler=net.hwyz.iov.cloud.framework.mysql.typehandler.UtcInstantTypeHandler},
+            #{status}, #{lockVersion}, #{createBy},
+            #{createTime,jdbcType=TIMESTAMP,typeHandler=net.hwyz.iov.cloud.framework.mysql.typehandler.UtcInstantTypeHandler},
+            #{modifyBy},
+            #{modifyTime,jdbcType=TIMESTAMP,typeHandler=net.hwyz.iov.cloud.framework.mysql.typehandler.UtcInstantTypeHandler}
+        )
+    </insert>
+
+    <select id="selectByRuleCode" resultMap="ruleResultMap">
+        SELECT <include refid="baseColumnList"/>
+        FROM points_rule
+        WHERE rule_code = #{ruleCode}
+    </select>
+
+    <select id="selectByScene" resultMap="ruleResultMap">
+        SELECT <include refid="baseColumnList"/>
+        FROM points_rule
+        WHERE scene_type = #{sceneType} AND scene_value = #{sceneValue}
+        ORDER BY id ASC
+    </select>
+
+    <select id="selectActiveByScene" resultMap="ruleResultMap">
+        SELECT <include refid="baseColumnList"/>
+        FROM points_rule
+        WHERE scene_type = #{sceneType}
+          AND scene_value = #{sceneValue}
+          AND status = 'ENABLED'
+          AND (valid_from IS NULL OR valid_from &lt;= #{now,jdbcType=TIMESTAMP,typeHandler=net.hwyz.iov.cloud.framework.mysql.typehandler.UtcInstantTypeHandler})
+          AND (valid_to IS NULL OR valid_to &gt;= #{now,jdbcType=TIMESTAMP,typeHandler=net.hwyz.iov.cloud.framework.mysql.typehandler.UtcInstantTypeHandler})
+        ORDER BY id ASC
+        LIMIT 1
+    </select>
+
+    <update id="updateWithLock">
+        UPDATE points_rule
+        SET rule_name = #{po.ruleName},
+            points_value = #{po.pointsValue},
+            single_limit = #{po.singleLimit},
+            daily_limit = #{po.dailyLimit},
+            weekly_limit = #{po.weeklyLimit},
+            monthly_limit = #{po.monthlyLimit},
+            valid_days = #{po.validDays},
+            valid_from = #{po.validFrom,jdbcType=TIMESTAMP,typeHandler=net.hwyz.iov.cloud.framework.mysql.typehandler.UtcInstantTypeHandler},
+            valid_to = #{po.validTo,jdbcType=TIMESTAMP,typeHandler=net.hwyz.iov.cloud.framework.mysql.typehandler.UtcInstantTypeHandler},
+            status = #{po.status},
+            lock_version = lock_version + 1,
+            modify_by = #{po.modifyBy},
+            modify_time = #{po.modifyTime,jdbcType=TIMESTAMP,typeHandler=net.hwyz.iov.cloud.framework.mysql.typehandler.UtcInstantTypeHandler}
+        WHERE rule_code = #{po.ruleCode}
+          AND lock_version = #{expectedLockVersion}
+    </update>
+
+    <select id="selectPoByCriteria" resultMap="ruleResultMap">
+        SELECT <include refid="baseColumnList"/>
+        FROM points_rule
+        <where>
+            <if test="criteria.sceneType != null">
+                AND scene_type = #{criteria.sceneType}
+            </if>
+            <if test="criteria.sceneValue != null and criteria.sceneValue != ''">
+                AND scene_value = #{criteria.sceneValue}
+            </if>
+            <if test="criteria.status != null">
+                AND status = #{criteria.status}
+            </if>
+            <if test="criteria.keyword != null and criteria.keyword != ''">
+                AND (rule_code LIKE CONCAT('%', #{criteria.keyword}, '%')
+                     OR rule_name LIKE CONCAT('%', #{criteria.keyword}, '%'))
+            </if>
+        </where>
+        ORDER BY modify_time DESC, id DESC
+    </select>
+
+</mapper>
