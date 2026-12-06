@@ -2,7 +2,6 @@ package net.hwyz.iov.cloud.mkt.points.service.adapter.web.controller.mobile;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
-import net.hwyz.iov.cloud.framework.security.annotation.RequiresLogin;
 import net.hwyz.iov.cloud.framework.web.context.SecurityContextHolder;
 import net.hwyz.iov.cloud.mkt.points.service.adapter.web.handler.PointsExceptionHandler;
 import net.hwyz.iov.cloud.mkt.points.service.application.dto.result.PointsAccountResult;
@@ -22,7 +21,9 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import java.lang.reflect.Method;
+import java.util.Arrays;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
@@ -41,6 +42,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class MobilePointsAccountControllerTest {
 
     private static final String BASE = "/api/mobile/points/v1";
+
+    /**
+     * EDD-MPT 后台登录注解的全限定名（手机端接口禁止使用，按名称断言以免引入对注解类型的强依赖）。
+     */
+    private static final String MPT_LOGIN_ANNOTATION =
+            "net.hwyz.iov.cloud.framework.security.annotation.RequiresLogin";
 
     @Mock
     private PointsAccountQueryAppService pointsAccountQueryAppService;
@@ -110,16 +117,19 @@ class MobilePointsAccountControllerTest {
         mockMvc.perform(get(BASE + "/accounts/my"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("107011"));
+        mockMvc.perform(get(BASE + "/accounts/my/ledgers"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("107011"));
     }
 
     @Test
-    @DisplayName("手机端接口标注登录校验注解")
-    void 登录注解() throws Exception {
-        assertRequiresLogin("myAccount");
-        assertRequiresLogin("myLedgers");
+    @DisplayName("手机端接口不标注 EDD-MPT 登录注解（身份来自 SGW 注入的 X-User-Id）")
+    void 不使用MPT登录注解() {
+        assertNotAnnotatedWithMptLogin("myAccount");
+        assertNotAnnotatedWithMptLogin("myLedgers");
     }
 
-    private void assertRequiresLogin(String methodName) throws Exception {
+    private void assertNotAnnotatedWithMptLogin(String methodName) {
         Method method = null;
         for (Method candidate : MobilePointsAccountController.class.getDeclaredMethods()) {
             if (candidate.getName().equals(methodName)) {
@@ -128,7 +138,9 @@ class MobilePointsAccountControllerTest {
             }
         }
         assertNotNull(method, "缺少方法: " + methodName);
-        assertNotNull(method.getAnnotation(RequiresLogin.class), "缺少登录注解: " + methodName);
+        boolean annotated = Arrays.stream(method.getAnnotations())
+                .anyMatch(annotation -> MPT_LOGIN_ANNOTATION.equals(annotation.annotationType().getName()));
+        assertFalse(annotated, "手机端接口不应标注 MPT 登录注解，否则 App 请求必被拦成异常: " + methodName);
     }
 
     private PointsAccountResult account() {

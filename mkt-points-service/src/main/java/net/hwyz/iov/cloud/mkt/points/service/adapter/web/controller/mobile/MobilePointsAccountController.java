@@ -4,7 +4,6 @@ import com.github.pagehelper.PageHelper;
 import lombok.RequiredArgsConstructor;
 import net.hwyz.iov.cloud.framework.common.bean.ApiResponse;
 import net.hwyz.iov.cloud.framework.common.bean.PageResult;
-import net.hwyz.iov.cloud.framework.security.annotation.RequiresLogin;
 import net.hwyz.iov.cloud.framework.web.context.SecurityContextHolder;
 import net.hwyz.iov.cloud.framework.web.util.PageUtil;
 import net.hwyz.iov.cloud.mkt.points.service.adapter.web.assembler.PointsWebAssembler;
@@ -33,7 +32,9 @@ import java.util.List;
  * <p>
  * 账户标识只取登录上下文（{@link SecurityContextHolder#getUserId()}），
  * 不接受客户端自报 userId，避免越权查询他人积分；
- * 未登录由 {@code @RequiresLogin} 与异常处理器统一返回 401。
+ * 手机端身份由 SGW 校验 App 令牌后注入 {@code X-User-Id}，因此这里不标注
+ * {@code @RequiresLogin}（该注解校验的是 EDD-MPT 会话，App 请求必然失败），
+ * 上下文缺失时抛出 107011 由异常处理器统一返回 401。
  *
  * @author hwyz_leo
  */
@@ -51,7 +52,6 @@ public class MobilePointsAccountController {
      *
      * @return 本人积分账户
      */
-    @RequiresLogin
     @GetMapping("/accounts/my")
     public ApiResponse<PointsAccountResponse> myAccount() {
         PointsAccountResult result = pointsAccountQueryAppService.balance(currentUserId(),
@@ -67,7 +67,6 @@ public class MobilePointsAccountController {
      * @param size      页大小
      * @return 流水分页
      */
-    @RequiresLogin
     @GetMapping("/accounts/my/ledgers")
     public ApiResponse<PageResult<PointsLedgerResponse>> myLedgers(
             @RequestParam(value = "direction", required = false) String direction,
