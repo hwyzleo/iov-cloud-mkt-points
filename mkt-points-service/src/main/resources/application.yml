@@ -24,6 +24,12 @@ spring:
     serialization:
       write-dates-as-timestamps: false
 
+# 包级 INFO：全局 root 为 WARN 时仍输出服务启动/交易主流程日志（Jenkins 启动检测依赖
+# "Started PointsApplication in ... seconds"，该行 logger 为本应用类名，受本配置控制）
+logging:
+  level:
+    net.hwyz.iov.cloud.mkt.points: ${POINTS_LOG_LEVEL:INFO}
+
 mybatis-plus:
   mapper-locations: classpath*:mappers/*.xml
   type-aliases-package: net.hwyz.iov.cloud.mkt.points.service.infrastructure.persistence.po
