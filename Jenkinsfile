@@ -54,7 +54,7 @@ pipeline {
         // 注：Jenkins 的 choice 参数不支持默认值字段，第一项即默认值
         choice(
             name: 'APP_MEMORY_LIMIT',
-            choices: ['1024m', '512m', '768m', '1536m', '2048m'],
+            choices: ['768m', '512m', '1024m', '1536m', '2048m'],
             description: '''容器内存上限（docker run --memory），同时用作 memory-swap 以禁用 swap。
 JVM 堆按 ServiceDockerfile 的 -XX:MaxRAMPercentage=60 从该值推导：
 512m→堆约307m（超轻量，注意 Metaspace 上限 256m 的余量）
